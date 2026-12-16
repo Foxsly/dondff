@@ -47,7 +47,7 @@ describe('EventsService', () => {
             createEventGroup: jest.fn(),
             findAllEventGroups: jest.fn(),
             findOneEventGroup: jest.fn(),
-            findEventGroupByName: jest.fn(),
+            findEventGroupByNameAndSeasonYear: jest.fn(),
             findEventGroupsBySportLeague: jest.fn(),
             updateEventGroup: jest.fn(),
             deleteEventGroup: jest.fn(),
@@ -142,9 +142,9 @@ describe('EventsService', () => {
       // -----------------------------------------------------------------------
       // WHY THIS MOCK IMPLEMENTATION PATTERN?
       // -----------------------------------------------------------------------
-      // The real syncWorldCupEvents() calls findEventGroupByName, gets null,
+      // The real syncWorldCupEvents() calls findEventGroupByNameAndSeasonYear, gets null,
       // creates the group via createEventGroup, then for the next match in
-      // the same round calls findEventGroupByName AGAIN and expects it to
+      // the same round calls findEventGroupByNameAndSeasonYear AGAIN and expects it to
       // find the group we just created.
       //
       // If we just used .mockResolvedValueOnce(null), the second lookup would
@@ -152,7 +152,7 @@ describe('EventsService', () => {
       // and the mock would run out of .mockResolvedValueOnce responses.
       //
       // Instead, we store created groups in a plain object and have
-      // findEventGroupByName check it. This way the mock behaves like a real
+      // findEventGroupByNameAndSeasonYear check it. This way the mock behaves like a real
       // "find-or-create" flow:
       //   - First call → no group yet → returns null
       //   - Service creates the group → stored in createdGroups
@@ -161,7 +161,7 @@ describe('EventsService', () => {
       // This is a common pattern: if your code calls a method multiple times
       // with state-dependent results, mock the behavior, not just the values.
       const createdGroups: Record<string, any> = {};
-      eventsRepository.findEventGroupByName.mockImplementation((name: string) =>
+      eventsRepository.findEventGroupByNameAndSeasonYear.mockImplementation((name: string) =>
         Promise.resolve(createdGroups[name] ?? null),
       );
       eventsRepository.createEventGroup.mockImplementation((dto) => {
@@ -215,12 +215,14 @@ describe('EventsService', () => {
       // The service fetched rounds from FIFA
       expect(fifaService.getRounds).toHaveBeenCalled();
 
-      // The service checked for existing groups by stage name
-      expect(eventsRepository.findEventGroupByName).toHaveBeenCalledWith(
+      // The service checked for existing groups by stage name and season
+      expect(eventsRepository.findEventGroupByNameAndSeasonYear).toHaveBeenCalledWith(
         'World Cup Group Stage – Matchday 1',
+        2026,
       );
-      expect(eventsRepository.findEventGroupByName).toHaveBeenCalledWith(
+      expect(eventsRepository.findEventGroupByNameAndSeasonYear).toHaveBeenCalledWith(
         'World Cup Group Stage – Matchday 2',
+        2026,
       );
 
       // The service created groups with the right sportLeague
@@ -287,7 +289,7 @@ describe('EventsService', () => {
       fifaService.getRounds.mockResolvedValue(mockRounds);
 
       // Pre-seed Matchday 1 as an existing group (simulating a previous sync).
-      // This tests the group-level dedup (findEventGroupByName finds it).
+      // This tests the group-level dedup (findEventGroupByNameAndSeasonYear finds it).
       const createdGroups: Record<string, any> = {
         'World Cup Group Stage – Matchday 1': {
           eventGroupId: 'existing-group-id',
@@ -296,7 +298,7 @@ describe('EventsService', () => {
           seasonYear: 2026,
         },
       };
-      eventsRepository.findEventGroupByName.mockImplementation((name: string) =>
+      eventsRepository.findEventGroupByNameAndSeasonYear.mockImplementation((name: string) =>
         Promise.resolve(createdGroups[name] ?? null),
       );
       eventsRepository.createEventGroup.mockImplementation((dto) => {
@@ -401,7 +403,7 @@ describe('EventsService', () => {
       fifaService.getRounds.mockResolvedValue(knockoutRounds);
 
       // Simple mock setup since there's only one group and one event
-      eventsRepository.findEventGroupByName.mockResolvedValue(null);
+      eventsRepository.findEventGroupByNameAndSeasonYear.mockResolvedValue(null);
       eventsRepository.createEventGroup.mockResolvedValueOnce({
         eventGroupId: mockUuid(),
         name: 'World Cup Knockout Stage – Round of 32',
@@ -473,7 +475,7 @@ describe('EventsService', () => {
 
       fifaService.getRounds.mockResolvedValue(unknownStageRounds);
 
-      eventsRepository.findEventGroupByName.mockResolvedValue(null);
+      eventsRepository.findEventGroupByNameAndSeasonYear.mockResolvedValue(null);
       eventsRepository.createEventGroup.mockResolvedValueOnce({
         eventGroupId: mockUuid(),
         name: 'World Cup Stage THIRD',

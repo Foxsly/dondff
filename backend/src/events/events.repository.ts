@@ -14,7 +14,7 @@ export abstract class EventsRepository {
   abstract createEventGroup(dto: CreateEventGroupDto): Promise<EventGroup>;
   abstract findAllEventGroups(): Promise<EventGroup[]>;
   abstract findOneEventGroup(id: string): Promise<EventGroup | null>;
-  abstract findEventGroupByName(name: string): Promise<EventGroup | null>;
+  abstract findEventGroupByNameAndSeasonYear(name: string, seasonYear: number): Promise<EventGroup | null>;
   abstract findEventGroupsBySportLeague(sportLeague: SportLeague): Promise<EventGroup[]>;
   abstract updateEventGroup(id: string, dto: UpdateEventGroupDto): Promise<EventGroup | null>;
   abstract deleteEventGroup(id: string): Promise<boolean>;
@@ -64,11 +64,12 @@ export class DatabaseEventsRepository extends EventsRepository {
     return row ? (row as EventGroup) : null;
   }
 
-  async findEventGroupByName(name: string): Promise<EventGroup | null> {
+  async findEventGroupByNameAndSeasonYear(name: string, seasonYear: number): Promise<EventGroup | null> {
     const row = await this.db
       .selectFrom('eventGroup')
       .selectAll()
       .where('name', '=', name)
+      .where('seasonYear', '=', seasonYear)
       .executeTakeFirst();
     return row ? (row as EventGroup) : null;
   }
