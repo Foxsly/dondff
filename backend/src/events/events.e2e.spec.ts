@@ -51,17 +51,17 @@ describe('Event Groups (e2e)', () => {
    * canceled game in that week and a game the following week, both later
    * than every date in `dates`, which must not affect the week's range.
    */
-  const mockNflSchedule = (dates: string[], week = 1) => {
+  const mockNflSchedule = (dates: string[], week = 1, seasonYear = 2025) => {
     const game = (w: number, date: string, status: string, i: number) => ({
       status,
       date,
       home: 'KC',
       week: w,
-      game_id: `2025${w}${status}${i}`,
+      game_id: `${seasonYear}${w}${status}${i}`,
       away: 'BUF',
     });
     nock('https://api.sleeper.com')
-      .get('/schedule/nfl/regular/2025')
+      .get(`/schedule/nfl/regular/${seasonYear}`)
       .reply(200, [
         ...dates.map((date, i) => game(week, date, 'pre_game', i)),
         game(week, dateStr(60), 'canceled', 0),
@@ -140,6 +140,53 @@ describe('Event Groups (e2e)', () => {
       expect(events).toHaveLength(1);
       expect(isoDay(events[0].startDate)).toBe(dateStr(7));
       expect(isoDay(events[0].endDate)).toBe(dateStr(9));
+    });
+
+    it('creates distinct event groups for the same week name in different seasons', async () => {
+      const season2025Dates = [dateStr(7), dateStr(8), dateStr(9)];
+      const season2026Dates = [dateStr(370), dateStr(371), dateStr(372)];
+
+      mockNflState({ season: '2025' });
+      mockNflSchedule(season2025Dates, 1, 2025);
+      await request(app.getHttpServer()).get('/event-groups/NFL').expect(200);
+
+      mockNflState({ season: '2026' });
+      mockNflSchedule(season2026Dates, 1, 2026);
+      const res = await request(app.getHttpServer()).get('/event-groups/NFL').expect(200);
+
+      const weekOneGroups = res.body.filter((g: any) => g.name === 'NFL Week 1');
+      expect(weekOneGroups).toHaveLength(2);
+      expect(weekOneGroups.map((g: any) => g.seasonYear).sort()).toEqual([2025, 2026]);
+
+      const groups = await db
+        .selectFrom('eventGroup')
+        .selectAll()
+        .where('name', '=', 'NFL Week 1')
+        .execute();
+      expect(groups).toHaveLength(2);
+      const groupIdsBySeason = new Map(groups.map((g) => [g.seasonYear, g.eventGroupId]));
+      expect(groupIdsBySeason.get(2025)).toBeDefined();
+      expect(groupIdsBySeason.get(2026)).toBeDefined();
+      expect(groupIdsBySeason.get(2025)).not.toBe(groupIdsBySeason.get(2026));
+
+      const events = await db
+        .selectFrom('event')
+        .selectAll()
+        .where('externalEventSource', '=', 'SLEEPER')
+        .where('name', '=', 'NFL Week 1')
+        .execute();
+      expect(events).toHaveLength(2);
+
+      const event2025 = events.find((e) => e.externalEventId === '2025-1');
+      const event2026 = events.find((e) => e.externalEventId === '2026-1');
+      expect(event2025).toBeDefined();
+      expect(event2026).toBeDefined();
+      expect(event2025!.eventGroupId).toBe(groupIdsBySeason.get(2025));
+      expect(event2026!.eventGroupId).toBe(groupIdsBySeason.get(2026));
+      expect(isoDay(event2025!.startDate)).toBe(dateStr(7));
+      expect(isoDay(event2025!.endDate)).toBe(dateStr(9));
+      expect(isoDay(event2026!.startDate)).toBe(dateStr(370));
+      expect(isoDay(event2026!.endDate)).toBe(dateStr(372));
     });
 
     it('tags each week of the same season with the same seasonYear', async () => {

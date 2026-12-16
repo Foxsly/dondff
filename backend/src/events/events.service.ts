@@ -68,8 +68,10 @@ export class EventsService {
         );
         if (existing) continue;
 
-        //TODO might need to find by name and season
-        let eventGroup = await this.eventsRepository.findEventGroupByName(group.name);
+        let eventGroup = await this.eventsRepository.findEventGroupByNameAndSeasonYear(
+          group.name,
+          group.seasonYear,
+        );
         if (!eventGroup) {
           eventGroup = await this.createEventGroup({
             name: group.name,
