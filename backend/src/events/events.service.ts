@@ -34,23 +34,6 @@ export class EventsService {
     return eventGroup;
   }
 
-  async getOrCreateEventGroup(
-    name: string,
-    sportLeague: SportLeague,
-    seasonYear?: number,
-  ): Promise<EventGroupWithDatesAndStatusDto> {
-    const existing = await this.eventsRepository.findEventGroupByName(name);
-    if (existing) {
-      return this.getEventGroupWithDates(existing.eventGroupId);
-    }
-    const created = await this.createEventGroup({
-      name,
-      sportLeague,
-      seasonYear: seasonYear ?? new Date().getFullYear(),
-    });
-    return this.getEventGroupWithDates(created.eventGroupId);
-  }
-
   async getEventGroupWithDates(eventGroupId: string): Promise<EventGroupWithDatesAndStatusDto> {
     const eventGroup = await this.findOneEventGroup(eventGroupId);
     const dateRange = await this.getDateRangeForEventGroup(eventGroupId);
